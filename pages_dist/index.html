@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TriagePay Hub — AI Triage Agent &amp; Built-In Payment Gateway</title>
+  <link rel="stylesheet" href="./site.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark">TP</span>
+        <span>TriagePay Hub</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#pipeline">Pipeline</a>
+        <a href="#features">Gateway</a>
+        <a href="#pricing">Pricing &amp; Store</a>
+        <a href="#redactor">PII Clean Lab</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="cart-pill" id="btn-open-cart">Cart <span class="cart-count" id="cart-count">0</span></button>
+        <a class="btn btn-primary btn-sm" href="./checkout.html">Try Checkout</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <div class="eyebrow">GitHub Pages Interactive Preview · Full FastAPI + SQLite Backend in Repo</div>
+        <h1>Automate Triage. <span class="gradient-text">Collect Payments.</span> Keep Humans in Control.</h1>
+        <p>
+          A complete platform combining a configurable multi-domain triage agent
+          (<code>Input → Clean → Plan → Context → Decide → Approve → Act → Log</code>)
+          with a built-in sandbox payment gateway, double-entry ledger, and HMAC webhooks.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#pricing">Explore Plans &amp; Pay</a>
+          <a class="btn btn-cyan" href="./checkout.html">Open Sandbox Checkout</a>
+          <a class="btn" href="#redactor">Test Stage 2 Redaction</a>
+        </div>
+        <div class="trust-bar">
+          <span><strong>Zero-trust PII scrubbing</strong> before LLM calls</span>
+          <span><strong>Balanced double-entry</strong> integer ledger</span>
+          <span><strong>Idempotency-Key</strong> replay protection</span>
+          <span><strong>SHA-256 hash-chained</strong> audit trail</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="pipeline">
+      <div class="container">
+        <div class="section-head">
+          <h2>Interactive 8-Stage Triage Architecture</h2>
+          <p>Click any stage below to inspect its exact role and example payload.</p>
+        </div>
+        <div class="pipeline-bar" id="pipeline-bar"></div>
+        <div class="p-detail" id="pipeline-detail"></div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2>Full Stack Included in This Repository</h2>
+          <p>GitHub Pages hosts this static storefront preview; deploy the included <code>Dockerfile</code> or <code>render.yaml</code> for the live FastAPI + SQLite + AI Admin Console.</p>
+        </div>
+        <div class="grid-3">
+          <div class="feature-card"><div class="feat-icon">💳</div><h3>Hosted Checkout UI</h3><p>Cards, UPI, NetBanking, Wallets, and simulated 3DS OTP (<code>123456</code>).</p></div>
+          <div class="feature-card"><div class="feat-icon">⚖️</div><h3>Double-Entry Ledger</h3><p>Integer minor-unit accounting verified live for balanced debits and credits.</p></div>
+          <div class="feature-card"><div class="feat-icon">🔁</div><h3>Idempotency Keys</h3><p>Exact replay header + <code>409 Conflict</code> protection on payload mismatch.</p></div>
+          <div class="feature-card"><div class="feat-icon">🔐</div><h3>HMAC-SHA256 Webhooks</h3><p>Timestamped signatures, local inbox, delivery retry, and live verifier.</p></div>
+          <div class="feature-card"><div class="feat-icon">🛡️</div><h3>Human Approval Gate</h3><p>Deterministic policy rules force review with Approve, Modify &amp; Approve, or Reject.</p></div>
+          <div class="feature-card"><div class="feat-icon">🧩</div><h3>AI-First Multi-Domain</h3><p>Supports Gemini, OpenAI, Anthropic, and OpenAI-compatible endpoints.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <div class="container">
+        <div class="section-head">
+          <h2>Pricing &amp; Storefront (Interactive Sandbox)</h2>
+          <p>Pick a currency, add plans or add-ons to your cart, and launch the browser-side hosted checkout preview.</p>
+          <div class="mt-2">
+            <div class="currency-switch">
+              <button class="cur-btn active" data-cur="USD">USD $</button>
+              <button class="cur-btn" data-cur="INR">INR ₹</button>
+              <button class="cur-btn" data-cur="EUR">EUR €</button>
+              <button class="cur-btn" data-cur="GBP">GBP £</button>
+            </div>
+          </div>
+        </div>
+        <div class="grid-3" id="plans-grid"></div>
+        <h3 style="margin:36px 0 14px;font-size:19px;">One-Time Add-Ons</h3>
+        <div class="grid-3" id="addons-grid"></div>
+      </div>
+    </section>
+
+    <section id="redactor">
+      <div class="container">
+        <div class="section-head">
+          <h2>Live Stage 2 (Clean) Redaction Preview</h2>
+          <p>Test how TriagePay scrubs HTML tags, Luhn-valid cards, CVVs, SSNs, and API keys before any LLM call (runs 100% locally in your browser).</p>
+        </div>
+        <div class="panel grid-2">
+          <div>
+            <div class="form-row">
+              <label>Raw Ticket / Email Input</label>
+              <textarea id="raw-clean-input">&lt;p&gt;Charged twice!&lt;/p&gt; Card: 4532 0151 1283 0366 CVV: 842
+API key leaked: sk-proj-9a8b7c6d5e4f3g2h1j0k
+Please refund $149.00 on pi_dup1001b immediately.</textarea>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btn-run-clean">Run Clean Stage</button>
+          </div>
+          <div>
+            <div class="dim" style="margin-bottom:6px;">Sanitized Output Sent to LLM (Stage 3 Plan)</div>
+            <pre class="code" id="clean-preview-out"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div><strong>TriagePay Hub</strong> · Static GitHub Pages Preview</div>
+      <div class="flex-gap">
+        <a href="./checkout.html">Sandbox Checkout</a>
+        <a href="#pricing">Pricing</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="cart-root"></div>
+  <div id="toast-root"></div>
+
+  <script src="./demo.js"></script>
+</body>
+</html>

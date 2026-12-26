@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TriagePay Hosted Checkout — Static Preview</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    body {
+      min-height: 100vh; display: grid; place-items: center; padding: 24px;
+      background: radial-gradient(circle at top right, #182342 0%, #090d16 58%);
+    }
+    .wrap {
+      width: min(880px, 100%); display: grid; grid-template-columns: 1fr 1.15fr;
+      border: 1px solid var(--border-strong); border-radius: 16px; overflow: hidden;
+      background: var(--bg-elev); box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+    .left { padding: 32px; background: linear-gradient(160deg, #10192d 0%, #0b1120 100%); border-right: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; }
+    .right { padding: 32px; }
+    .hero-amt { font-size: 38px; font-weight: 800; letter-spacing: -0.03em; margin: 12px 0 4px; }
+    @media (max-width: 760px) { .wrap { grid-template-columns: 1fr; } .left { border-right: none; border-bottom: 1px solid var(--border); } }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="root"></div>
+  <script>
+    const stored = JSON.parse(sessionStorage.getItem("tp_demo_checkout") || "null") || {
+      desc: "Growth Plan (Static Sandbox Preview)",
+      amountDisplay: "$99.00",
+      currency: "USD",
+      email: "buyer@example.com",
+      pi: "pi_demo_preview",
+    };
+    let method = "card";
+    let status = "ready";
+    let message = "";
+    let lastCard = "";
+
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    }
+    function luhn(num) {
+      const d = num.replace(/\D/g, "");
+      if (d.length < 13 || d.length > 19) return false;
+      let sum = 0;
+      for (let i = 0; i < d.length; i++) {
+        let n = Number(d[d.length - 1 - i]);
+        if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9; }
+        sum += n;
+      }
+      return sum % 10 === 0;
+    }
+    function fillCard(v) { document.getElementById("card_num").value = v; }
+    function setMethod(m) { method = m; render(); }
+
+    function handlePay(e) {
+      e.preventDefault();
+      if (status === "3ds") {
+        const otp = document.getElementById("otp").value.trim();
+        if (otp === "123456") { status = "succeeded"; message = "3DS OTP verified (simulated)."; }
+        else { message = "Use OTP 123456 for sandbox authentication."; }
+        return render();
+      }
+      if (method === "card") {
+        const raw = document.getElementById("card_num").value.replace(/\D/g, "");
+        if (!luhn(raw)) { status = "failed"; message = "Card number failed Luhn checksum."; return render(); }
+        lastCard = raw.slice(-4);
+        if (lastCard === "0002") { status = "failed"; message = "Your card was declined by issuer (sandbox)."; }
+        else if (lastCard === "9995") { status = "failed"; message = "Insufficient funds (sandbox)."; }
+        else if (lastCard === "3155") { status = "3ds"; message = "Enter OTP 123456 to finish 3DS verification."; }
+        else if (lastCard === "0019") { status = "failed"; message = "Blocked by high-risk fraud rule (score 91)."; }
+        else { status = "succeeded"; message = `Visa/Card •••• ${lastCard} charged (client-side preview).`; }
+      } else {
+        const vpa = (document.getElementById("upi_vpa")?.value || "").toLowerCase();
+        if (vpa.startsWith("decline")) { status = "failed"; message = "UPI collect declined (sandbox)."; }
+        else { status = "succeeded"; message = `Payment completed via ${method.toUpperCase()} (client-side preview).`; }
+      }
+      render();
+    }
+
+    function render() {
+      let body = "";
+      if (status === "succeeded") {
+        body = `<span class="badge ok">succeeded</span><h2 style="margin:12px 0 6px;">Payment Complete (Preview)</h2>
+          <p class="muted">${esc(message)}</p>
+          <div class="banner ok mt-2" style="display:block;">Run the FastAPI backend locally or via Docker/Render for persistent SQLite storage, double-entry ledger, and real HMAC webhooks.</div>
+          <div class="flex-gap mt-3"><a class="btn btn-primary" href="./index.html">← Back to Website</a><button class="btn" onclick="window.print()">Print</button></div>`;
+      } else if (status === "3ds") {
+        body = `<form onsubmit="handlePay(event)"><span class="badge warn">3DS Required</span><h2 style="margin:10px 0 6px;">Verify OTP</h2>
+          <p class="muted">${esc(message)}</p><div class="form-row mt-2"><label>OTP Code</label><input id="otp" value="123456" required /></div>
+          <button class="btn btn-primary" style="width:100%;" type="submit">Verify &amp; Pay</button></form>`;
+      } else {
+        body = `<h2 style="margin:0 0 12px;font-size:17px;">Pay with sandbox method</h2>
+          ${status === "failed" ? `<div class="banner err" style="display:block;">${esc(message)}</div>` : ""}
+          <div class="tabs">
+            <button type="button" class="tab-btn ${method==='card'?'active':''}" onclick="setMethod('card')">Card</button>
+            <button type="button" class="tab-btn ${method==='upi'?'active':''}" onclick="setMethod('upi')">UPI</button>
+          </div>
+          <form onsubmit="handlePay(event)">
+            ${method === "card" ? `
+              <div class="flex-gap" style="margin-bottom:10px;">
+                <button type="button" class="chip" onclick="fillCard('4242424242424242')">Success 4242</button>
+                <button type="button" class="chip" onclick="fillCard('4000000000000002')">Decline 0002</button>
+                <button type="button" class="chip" onclick="fillCard('4000002500003155')">3DS 3155</button>
+                <button type="button" class="chip" onclick="fillCard('4000000100000019')">Fraud 0019</button>
+              </div>
+              <div class="form-row"><label>Card Number</label><input id="card_num" value="4242424242424242" required /></div>
+              <div class="grid-3"><div class="form-row"><label>MM</label><input value="12" /></div><div class="form-row"><label>YYYY</label><input value="2029" /></div><div class="form-row"><label>CVC</label><input value="424" /></div></div>
+            ` : `<div class="form-row"><label>UPI VPA (success@upi / decline@upi)</label><input id="upi_vpa" value="success@upi" required /></div>`}
+            <button class="btn btn-primary" style="width:100%;" type="submit">Pay ${esc(stored.amountDisplay)}</button>
+          </form>`;
+      }
+      document.getElementById("root").innerHTML = `
+        <div class="left">
+          <div>
+            <div class="brand" style="padding:0;"><div class="brand-icon">TP</div><div><div class="brand-title">TriagePay Checkout</div><div class="brand-sub">STATIC GITHUB PAGES PREVIEW</div></div></div>
+            <div class="mt-3 dim">Amount due</div>
+            <div class="hero-amt">${esc(stored.amountDisplay)}</div>
+            <div style="font-size:15px;font-weight:500;">${esc(stored.desc)}</div>
+          </div>
+          <div class="dim mt-3" style="border-top:1px solid var(--border);padding-top:14px;">
+            <div>ID: <code class="mono">${esc(stored.pi)}</code></div>
+            <div>Email: ${esc(stored.email)}</div>
+            <div class="mt-1"><a href="./index.html">← Back to Website</a></div>
+          </div>
+        </div>
+        <div class="right">${body}</div>`;
+    }
+    render();
+  </script>
+</body>
+</html>

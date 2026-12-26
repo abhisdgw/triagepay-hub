@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TriagePay Hub — AI Triage Agent &amp; Built-In Payment Gateway</title>
+  <link rel="stylesheet" href="/static/site.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark">TP</span>
+        <span>TriagePay Hub</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#pipeline">Pipeline</a>
+        <a href="#features">Gateway</a>
+        <a href="#pricing">Pricing &amp; Store</a>
+        <a href="#orders">Track Order</a>
+        <a href="#support">Support</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="cart-pill" id="btn-open-cart">Cart <span class="cart-count" id="cart-count">0</span></button>
+        <a class="btn btn-primary btn-sm" href="/dashboard">Admin Console →</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <div class="eyebrow">AI-First 8-Stage Triage · Built-In Sandbox Payment Gateway</div>
+        <h1>Automate Triage. <span class="gradient-text">Collect Payments.</span> Keep Humans in Control.</h1>
+        <p>
+          A complete platform combining a configurable multi-domain triage agent
+          (<code>Input → Clean → Plan → Context → Decide → Approve → Act → Log</code>)
+          with a full hosted-checkout payment gateway, double-entry ledger, and HMAC webhooks.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#pricing">Buy Plans &amp; Pay Now</a>
+          <a class="btn btn-cyan" href="/checkout/cs_open6006">Try Live INR Checkout ↗</a>
+          <a class="btn" href="/dashboard">Open Admin Console</a>
+        </div>
+        <div class="trust-bar">
+          <span><strong>Zero-trust PII scrubbing</strong> before LLM calls</span>
+          <span><strong>Balanced double-entry</strong> integer ledger</span>
+          <span><strong>Idempotency-Key</strong> replay protection</span>
+          <span><strong>SHA-256 hash-chained</strong> audit trail</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="pipeline">
+      <div class="container">
+        <div class="section-head">
+          <h2>Interactive 8-Stage Triage Architecture</h2>
+          <p>Click any stage below to see its exact role, guarantees, and sample payload.</p>
+        </div>
+        <div class="pipeline-bar" id="pipeline-bar"></div>
+        <div class="p-detail" id="pipeline-detail"></div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2>Full Sandbox Payment Gateway Built In</h2>
+          <p>Every plan purchase, refund, void, capture, and retry link runs directly on TriagePay's internal gateway.</p>
+        </div>
+        <div class="grid-3">
+          <div class="feature-card">
+            <div class="feat-icon">💳</div>
+            <h3>Hosted Checkout UI</h3>
+            <p>Multi-method checkout supporting Cards (Luhn-checked + test scenarios), UPI VPAs, NetBanking, Wallets, and simulated 3DS OTP (<code>123456</code>).</p>
+          </div>
+          <div class="feature-card">
+            <div class="feat-icon">⚖️</div>
+            <h3>Double-Entry Ledger</h3>
+            <p>Every capture, authorization hold, platform fee split, void, and refund posts balanced debits and credits in integer minor units.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feat-icon">🔁</div>
+            <h3>Idempotency Enforcement</h3>
+            <p>Duplicate checkout or refund retries with the same <code>Idempotency-Key</code> replay safely; mismatched payloads return <code>409 Conflict</code>.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feat-icon">🔐</div>
+            <h3>HMAC-SHA256 Webhooks</h3>
+            <p>Signed webhook delivery with timestamp replay protection, delivery logs, manual retry, local receiver inbox, and a live verifier tool.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feat-icon">🛡️</div>
+            <h3>Human-in-the-Loop Gate</h3>
+            <p>Deterministic policy rules override AI when refunds exceed limits, chargebacks appear, or risk spikes. Reviewers can Approve, Modify, or Reject.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feat-icon">🧩</div>
+            <h3>Multi-Domain Engine</h3>
+            <p>Pre-seeded with Billing, Support, and Security domains. Create unlimited custom domains, rules, allowed actions, and KB/SOP articles.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <div class="container">
+        <div class="section-head">
+          <h2>Pricing &amp; Storefront (Live Sandbox Checkout)</h2>
+          <p>Select a currency, add plans or one-time add-ons to your cart, and pay through the real hosted checkout gateway.</p>
+          <div class="mt-2">
+            <div class="currency-switch" id="currency-switch">
+              <button class="cur-btn active" data-cur="USD">USD $</button>
+              <button class="cur-btn" data-cur="INR">INR ₹</button>
+              <button class="cur-btn" data-cur="EUR">EUR €</button>
+              <button class="cur-btn" data-cur="GBP">GBP £</button>
+            </div>
+          </div>
+        </div>
+        <div class="grid-3" id="plans-grid"></div>
+
+        <h3 style="margin:36px 0 14px;font-size:19px;">One-Time Add-Ons</h3>
+        <div class="grid-3" id="addons-grid"></div>
+      </div>
+    </section>
+
+    <section id="orders">
+      <div class="container">
+        <div class="section-head">
+          <h2>Order Receipt &amp; Payment Tracker</h2>
+          <p>Look up any payment intent ID (e.g. <code>pi_dup1001a</code>, <code>pi_ref3003</code>, or your latest checkout receipt).</p>
+        </div>
+        <div class="panel">
+          <div class="flex-gap">
+            <input id="order-lookup-id" placeholder="Enter Payment Intent ID (pi_...)" style="max-width:380px;" />
+            <button class="btn btn-primary btn-sm" id="btn-lookup-order">Fetch Receipt</button>
+            <button class="btn btn-sm" id="btn-try-sample-order">Try pi_ref3003</button>
+          </div>
+          <div id="order-result" class="mt-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="support">
+      <div class="container">
+        <div class="section-head">
+          <h2>Customer Support &amp; Dispute Portal</h2>
+          <p>Submit a billing dispute, refund request, or support ticket directly into the 8-stage triage pipeline.</p>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <h3 style="margin:0 0 14px;">Submit a Request</h3>
+            <form id="support-form">
+              <div class="grid-2">
+                <div class="form-row"><label>Category / Domain</label>
+                  <select id="sup-domain">
+                    <option value="billing">Billing &amp; Refund Disputes</option>
+                    <option value="support">Customer Support &amp; Accounts</option>
+                    <option value="security">Security &amp; Fraud Report</option>
+                  </select>
+                </div>
+                <div class="form-row"><label>Payment ID (optional)</label><input id="sup-pi" placeholder="pi_..." /></div>
+              </div>
+              <div class="grid-2">
+                <div class="form-row"><label>Your Name</label><input id="sup-name" placeholder="Aria Sharma" /></div>
+                <div class="form-row"><label>Email</label><input id="sup-email" type="email" required placeholder="you@company.com" /></div>
+              </div>
+              <div class="form-row"><label>Subject</label><input id="sup-subject" required placeholder="e.g. Refund request for duplicate charge" /></div>
+              <div class="form-row"><label>Message (card numbers, CVVs &amp; API keys are auto-redacted)</label><textarea id="sup-message" required placeholder="Describe what happened..."></textarea></div>
+              <button class="btn btn-primary" type="submit" id="sup-submit">Submit to Triage Agent</button>
+            </form>
+            <div id="sup-result" class="mt-2"></div>
+          </div>
+
+          <div class="panel">
+            <h3 style="margin:0 0 14px;">Track Existing Ticket</h3>
+            <div class="flex-gap">
+              <input id="track-ticket-id" placeholder="Enter Ticket ID (tr_...)" style="flex:1;" />
+              <button class="btn btn-cyan btn-sm" id="btn-track-ticket">Track</button>
+            </div>
+            <div id="track-result" class="mt-3 dim">Submit a ticket on the left to get a tracking ID, then check its live stage &amp; status here.</div>
+            <div class="notice mt-3" style="background:rgba(99,102,241,0.1);border-color:rgba(99,102,241,0.35);color:#c7d2fe;">
+              <strong>Operators:</strong> Open the <a href="/dashboard">Admin Console</a> to configure your LLM API key (Gemini / OpenAI / Anthropic), approve Stage 6 items, inspect the double-entry ledger, and verify the SHA-256 audit chain.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div><strong>TriagePay Hub</strong> · AI-First Automation Triage &amp; Sandbox Payment Gateway</div>
+      <div class="flex-gap">
+        <a href="/dashboard">Admin Console</a>
+        <a href="/docs">OpenAPI Docs</a>
+        <a href="/checkout/cs_open6006">Sample Checkout</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="cart-root"></div>
+  <div id="toast-root"></div>
+
+  <script src="/static/site.js"></script>
+</body>
+</html>

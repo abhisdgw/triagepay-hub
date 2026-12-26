@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TriagePay Hosted Checkout (Sandbox)</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <style>
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at top right, #182342 0%, #090d16 58%);
+    }
+    .checkout-wrap {
+      width: min(920px, 100%);
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--bg-elev);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .summary-pane {
+      padding: 32px;
+      background: linear-gradient(160deg, #10192d 0%, #0b1120 100%);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .pay-pane { padding: 32px; }
+    .amount-hero { font-size: 38px; font-weight: 800; letter-spacing: -0.03em; margin: 12px 0 4px; }
+    .test-chip {
+      font-size: 11px; padding: 4px 8px; border-radius: 6px;
+      background: var(--bg-input); border: 1px solid var(--border); color: var(--text-muted);
+      cursor: pointer;
+    }
+    .test-chip:hover { border-color: var(--cyan); color: #fff; }
+    @media (max-width: 760px) {
+      .checkout-wrap { grid-template-columns: 1fr; }
+      .summary-pane { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="checkout-wrap" id="checkout-root">
+    <div style="padding:40px;" class="muted">Loading checkout session...</div>
+  </div>
+
+  <script>
+    const sessionId = window.location.pathname.split("/").filter(Boolean).pop();
+    let session = null;
+    let activeMethod = "card";
+    let pending3ds = false;
+    let lastCardPayload = null;
+
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    async function loadSession() {
+      const res = await fetch(`/api/gateway/checkout/${encodeURIComponent(sessionId)}`);
+      if (!res.ok) {
+        document.getElementById("checkout-root").innerHTML =
+          `<div style="padding:40px;"><h2>Checkout Session Not Found</h2><p class="muted">ID: ${esc(sessionId)}</p><a href="/">Back to Dashboard</a></div>`;
+        return;
+      }
+      session = await res.json();
+      pending3ds = session.status === "requires_action" && session.requires_3ds;
+      render();
+    }
+
+    function fillCard(num, label) {
+      const el = document.getElementById("card_number");
+      if (el) el.value = num;
+      const expM = document.getElementById("exp_month");
+      const expY = document.getElementById("exp_year");
+      const cvc = document.getElementById("cvc");
+      if (expM && !expM.value) expM.value = "12";
+      if (expY && !expY.value) expY.value = "2029";
+      if (cvc && !cvc.value) cvc.value = "424";
+      const hint = document.getElementById("card-fill-hint");
+      if (hint) hint.textContent = `Loaded sandbox test card: ${label}`;
+    }
+
+    function setMethod(m) {
+      activeMethod = m;
+      render();
+    }
+
+    async function submitPay(e) {
+      e.preventDefault();
+      const btn = document.getElementById("pay-btn");
+      if (btn) { btn.disabled = true; btn.textContent = "Processing..."; }
+      const errBox = document.getElementById("pay-error");
+      if (errBox) errBox.classList.add("hidden");
+
+      let payload = { method_type: activeMethod };
+      if (pending3ds && lastCardPayload) {
+        payload = { ...lastCardPayload, otp: document.getElementById("otp_code").value.trim() };
+      } else if (activeMethod === "card") {
+        payload = {
+          method_type: "card",
+          card_number: document.getElementById("card_number").value,
+          exp_month: Number(document.getElementById("exp_month").value || 12),
+          exp_year: Number(document.getElementById("exp_year").value || 2029),
+          cvc: document.getElementById("cvc").value,
+          cardholder_name: document.getElementById("cardholder_name").value,
+        };
+      } else if (activeMethod === "upi") {
+        payload = { method_type: "upi", upi_vpa: document.getElementById("upi_vpa").value.trim() };
+      } else if (activeMethod === "netbanking") {
+        payload = { method_type: "netbanking", bank_code: document.getElementById("bank_code").value };
+      } else {
+        payload = { method_type: "wallet", wallet_provider: document.getElementById("wallet_provider").value };
+      }
+
+      try {
+        const res = await fetch(`/api/gateway/checkout/${encodeURIComponent(sessionId)}/pay`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.detail?.message || data?.detail || "Payment error");
+        }
+        session = data.payment_intent;
+        if (data.result === "requires_3ds") {
+          lastCardPayload = payload;
+          pending3ds = true;
+          render();
+          return;
+        }
+        pending3ds = false;
+        render(data);
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+        }
+        if (btn) { btn.disabled = false; btn.textContent = `Pay ${session.amount_display}`; }
+      }
+    }
+
+    function render(lastResult = null) {
+      const doneStatuses = ["succeeded", "partially_refunded", "refunded", "requires_capture", "canceled"];
+      const isDone = doneStatuses.includes(session.status);
+      const badgeClass = session.status === "succeeded" ? "ok"
+        : session.status === "requires_capture" ? "warn"
+        : session.status === "failed" ? "err" : "cyan";
+
+      let rightHtml = "";
+      if (isDone) {
+        rightHtml = `
+          <div>
+            <span class="badge ${badgeClass}">${esc(session.status)}</span>
+            <h2 style="margin:12px 0 6px;">${session.status === "requires_capture" ? "Authorization Hold Placed" : "Payment Complete"}</h2>
+            <p class="muted">Method: ${esc(session.payment_method_summary || "—")} · Risk Score: ${esc(session.risk_score)}</p>
+            <div class="banner ok mt-2" style="display:block;">
+              Double-entry ledger entries posted and signed HMAC webhook emitted.
+            </div>
+            <div class="flex-gap mt-3">
+              <a class="btn btn-primary" href="/?payment=success&pi=${encodeURIComponent(session.id)}#orders">View Order Receipt</a>
+              <button type="button" class="btn" onclick="window.print()">Print Receipt</button>
+              <a class="btn" href="/dashboard">Admin Console</a>
+            </div>
+          </div>
+        `;
+      } else if (pending3ds) {
+        rightHtml = `
+          <form onsubmit="submitPay(event)">
+            <span class="badge warn">3DS Authentication Required</span>
+            <h2 style="margin:10px 0 6px;">Verify OTP</h2>
+            <p class="muted">Enter sandbox OTP <code class="mono">123456</code> to finish authentication for ${esc(session.payment_method_summary)}.</p>
+            <div class="form-row mt-2">
+              <label>One-Time Passcode</label>
+              <input id="otp_code" value="123456" required />
+            </div>
+            <div id="pay-error" class="banner err hidden"></div>
+            <button id="pay-btn" class="btn btn-primary" style="width:100%;" type="submit">Verify &amp; Complete Payment</button>
+          </form>
+        `;
+      } else {
+        const failBanner = (lastResult?.result === "failed" || session.status === "failed")
+          ? `<div class="banner err" style="display:block;"><strong>Payment Failed:</strong> ${esc(lastResult?.failure_message || session.failure_message || session.failure_code)}</div>`
+          : "";
+        let methodForm = "";
+        if (activeMethod === "card") {
+          methodForm = `
+            <div class="form-row">
+              <label>Quick-fill Sandbox Test Cards</label>
+              <div class="flex-gap">
+                <button type="button" class="test-chip" onclick="fillCard('4242424242424242','Success Visa')">Success 4242</button>
+                <button type="button" class="test-chip" onclick="fillCard('4000000000000002','Declined')">Decline 0002</button>
+                <button type="button" class="test-chip" onclick="fillCard('4000000000009995','Insufficient')">Insufficient 9995</button>
+                <button type="button" class="test-chip" onclick="fillCard('4000002500003155','3DS OTP')">3DS 3155</button>
+                <button type="button" class="test-chip" onclick="fillCard('4000000100000019','High-Risk Fraud')">Fraud 0019</button>
+              </div>
+              <div class="dim mt-1" id="card-fill-hint">Sandbox only — do not enter real card numbers.</div>
+            </div>
+            <div class="form-row">
+              <label>Card Number</label>
+              <input id="card_number" placeholder="4242 4242 4242 4242" required />
+            </div>
+            <div class="grid-3">
+              <div class="form-row"><label>Exp Month</label><input id="exp_month" value="12" type="number" min="1" max="12" /></div>
+              <div class="form-row"><label>Exp Year</label><input id="exp_year" value="2029" type="number" min="2024" max="2040" /></div>
+              <div class="form-row"><label>CVC</label><input id="cvc" value="424" /></div>
+            </div>
+            <div class="form-row">
+              <label>Cardholder Name</label>
+              <input id="cardholder_name" placeholder="Aria Sharma" />
+            </div>
+          `;
+        } else if (activeMethod === "upi") {
+          methodForm = `
+            <div class="form-row">
+              <label>UPI VPA (test: success@upi, decline@upi, insufficient@upi, otp@upi)</label>
+              <input id="upi_vpa" value="success@upi" placeholder="name@upi" required />
+            </div>
+          `;
+        } else if (activeMethod === "netbanking") {
+          methodForm = `
+            <div class="form-row">
+              <label>Select Sandbox Bank</label>
+              <select id="bank_code">
+                <option value="HDFC">HDFC Bank (Success)</option>
+                <option value="ICICI">ICICI Bank (Success)</option>
+                <option value="SBI">State Bank of India (Success)</option>
+                <option value="DEMO_FAIL">Simulated Bank Failure</option>
+              </select>
+            </div>
+          `;
+        } else {
+          methodForm = `
+            <div class="form-row">
+              <label>Select Sandbox Wallet</label>
+              <select id="wallet_provider">
+                <option value="PayHub Wallet">PayHub Wallet (Success)</option>
+                <option value="AcmePay Wallet">AcmePay Wallet (Success)</option>
+                <option value="DEMO_FAIL Wallet">Low Balance Wallet (Fail)</option>
+              </select>
+            </div>
+          `;
+        }
+
+        rightHtml = `
+          <h2 style="margin:0 0 12px;font-size:17px;">Pay with sandbox method</h2>
+          ${failBanner}
+          <div class="tabs">
+            <button type="button" class="tab-btn ${activeMethod === 'card' ? 'active' : ''}" onclick="setMethod('card')">Card</button>
+            <button type="button" class="tab-btn ${activeMethod === 'upi' ? 'active' : ''}" onclick="setMethod('upi')">UPI</button>
+            <button type="button" class="tab-btn ${activeMethod === 'netbanking' ? 'active' : ''}" onclick="setMethod('netbanking')">NetBanking</button>
+            <button type="button" class="tab-btn ${activeMethod === 'wallet' ? 'active' : ''}" onclick="setMethod('wallet')">Wallet</button>
+          </div>
+          <form onsubmit="submitPay(event)">
+            ${methodForm}
+            <div id="pay-error" class="banner err hidden"></div>
+            <button id="pay-btn" class="btn btn-primary" style="width:100%;padding:11px;font-size:14px;" type="submit">
+              ${session.capture_method === "manual" ? "Authorize" : "Pay"} ${esc(session.amount_display)}
+            </button>
+          </form>
+        `;
+      }
+
+      document.getElementById("checkout-root").innerHTML = `
+        <div class="summary-pane">
+          <div>
+            <div class="brand" style="padding:0;">
+              <div class="brand-icon">TP</div>
+              <div>
+                <div class="brand-title">TriagePay Checkout</div>
+                <div class="brand-sub">SANDBOX TEST MODE</div>
+              </div>
+            </div>
+            <div class="mt-3 dim">Amount due (${esc(session.capture_method)} capture)</div>
+            <div class="amount-hero">${esc(session.amount_display)}</div>
+            <div style="font-size:15px;font-weight:500;">${esc(session.description)}</div>
+            <div class="mt-2"><span class="badge ${badgeClass}">${esc(session.status)}</span></div>
+          </div>
+          <div class="mt-3" style="font-size:12px;color:var(--text-dim);border-top:1px solid var(--border);padding-top:14px;">
+            <div>Payment Intent: <code class="mono">${esc(session.id)}</code></div>
+            <div>Customer: ${esc(session.customer_email || "Guest checkout")}</div>
+            <div>Currency: ${esc(session.currency)}</div>
+            <div class="mt-1"><a href="/">← Back to Website</a> · <a href="/dashboard">Admin Console</a></div>
+          </div>
+        </div>
+        <div class="pay-pane">${rightHtml}</div>
+      `;
+    }
+
+    loadSession();
+  </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TriagePay Hub — Automation Triage Agent & Sandbox Payment Gateway</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">TP</div>
+        <div>
+          <div class="brand-title">TriagePay Hub</div>
+          <div class="brand-sub">AI Triage + Sandbox Pay</div>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">Triage Pipeline</div>
+        <button class="nav-btn active" data-view="overview">Overview &amp; Submit</button>
+        <button class="nav-btn" data-view="runs">Triage Runs <span class="nav-badge muted" id="nav-runs-count">0</span></button>
+        <button class="nav-btn" data-view="approvals">Approval Queue <span class="nav-badge hidden" id="nav-approvals-count">0</span></button>
+        <button class="nav-btn" data-view="domains">Domains &amp; Rules</button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">Payment Gateway</div>
+        <button class="nav-btn" data-view="gateway">Payments &amp; Checkout</button>
+        <button class="nav-btn" data-view="ledger">Double-Entry Ledger</button>
+        <button class="nav-btn" data-view="webhooks">Webhooks &amp; HMAC</button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">Governance</div>
+        <button class="nav-btn" data-view="audit">Audit Log &amp; Integrity</button>
+        <button class="nav-btn" data-view="settings">AI &amp; Gateway Settings</button>
+        <a class="nav-btn" href="/" style="margin-top:6px;border-color:var(--border);color:#67e8f9;">← Public Website</a>
+      </div>
+
+      <div class="sidebar-footer" id="sidebar-llm-status">
+        <span class="dot warn"></span>Checking LLM status...
+      </div>
+    </aside>
+
+    <main class="main" id="main-content">
+      <div class="muted">Loading TriagePay Hub...</div>
+    </main>
+  </div>
+
+  <div id="drawer-root"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
