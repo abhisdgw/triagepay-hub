@@ -5,7 +5,7 @@ from fastapi import APIRouter
 
 from app.config import PROVIDER_DEFAULT_MODELS
 from app.db import append_audit_log, get_conn, get_runtime_settings
-from app.llm import LLMCallError, LLMNotConfiguredError, call_llm_json
+from app.llm import LLMCallError, LLMNotConfiguredError, call_llm_json, list_available_models
 from app.models import SettingsUpdateRequest
 from app.security import mask_secret, utc_now_iso
 
@@ -16,7 +16,7 @@ def _public_settings(merged: dict[str, str]) -> dict[str, Any]:
     raw_key = merged.get("llm_api_key", "")
     return {
         "llm_provider": merged.get("llm_provider", "gemini"),
-        "llm_model": merged.get("llm_model", "gemini-2.5-flash"),
+        "llm_model": merged.get("llm_model", "gemini-3.8-flash"),
         "llm_base_url": merged.get("llm_base_url", ""),
         "llm_temperature": float(merged.get("llm_temperature") or 0.1),
         "llm_timeout_seconds": int(merged.get("llm_timeout_seconds") or 45),
@@ -46,7 +46,7 @@ def dashboard_summary() -> dict[str, Any]:
         return {
             "llm_configured": bool((merged.get("llm_api_key") or "").strip()),
             "llm_provider": merged.get("llm_provider", "gemini"),
-            "llm_model": merged.get("llm_model", "gemini-2.5-flash"),
+            "llm_model": merged.get("llm_model", "gemini-3.8-flash"),
             "triage_counts": triage_counts,
             "triage_total": sum(triage_counts.values()),
             "pending_approvals": pending_approvals,
@@ -122,3 +122,14 @@ def test_llm_connection() -> dict[str, Any]:
         }
     except (LLMNotConfiguredError, LLMCallError) as exc:
         return {"ok": False, "error": str(exc)}
+
+
+@router.get("/settings/models")
+def get_available_models() -> dict[str, Any]:
+    with get_conn() as conn:
+        merged = get_runtime_settings(conn)
+    try:
+        models = list_available_models(merged)
+        return {"ok": True, "provider": merged.get("llm_provider", "gemini"), "models": models}
+    except (LLMNotConfiguredError, LLMCallError) as exc:
+        return {"ok": False, "error": str(exc), "models": []}

@@ -74,7 +74,7 @@ def call_llm_json(
 
     provider = (settings.get("llm_provider") or "gemini").strip().lower()
     api_key = (settings.get("llm_api_key") or "").strip()
-    model = (settings.get("llm_model") or "").strip() or PROVIDER_DEFAULT_MODELS.get(provider, "gemini-2.5-flash")
+    model = (settings.get("llm_model") or "").strip() or PROVIDER_DEFAULT_MODELS.get(provider, "gemini-3.8-flash")
     base_url = (settings.get("llm_base_url") or "").strip().rstrip("/")
     temperature = float(settings.get("llm_temperature") or 0.1)
     timeout = float(settings.get("llm_timeout_seconds") or 45)
@@ -107,24 +107,31 @@ def _call_gemini(
     timeout: float,
     base_url: str,
 ) -> LLMResult:
+    clean_model = model.removeprefix("models/").strip() or "gemini-3.8-flash"
     root = base_url or "https://generativelanguage.googleapis.com"
-    url = f"{root}/v1beta/models/{model}:generateContent"
+    url = f"{root}/v1beta/models/{clean_model}:generateContent"
+    gen_config: dict[str, Any] = {"responseMimeType": "application/json"}
+    if "flash-lite" not in clean_model.lower():
+        gen_config["temperature"] = temperature
     payload = {
         "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-        "generationConfig": {
-            "temperature": temperature,
-            "responseMimeType": "application/json",
-        },
+        "generationConfig": gen_config,
     }
+    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
     try:
         with httpx.Client(timeout=timeout) as client:
-            resp = client.post(url, params={"key": api_key}, json=payload)
+            resp = client.post(url, headers=headers, json=payload)
     except httpx.HTTPError as exc:
         raise LLMCallError(f"Gemini request failed: {exc}") from exc
 
     if resp.status_code >= 400:
-        raise LLMCallError(f"Gemini HTTP {resp.status_code}: {resp.text[:500]}")
+        hint = ""
+        if resp.status_code == 404:
+            hint = " (Model may be retired or misspelled — click 'Fetch Models' in Settings, or use gemini-3.8-flash / gemini-3.5-flash-lite.)"
+        elif resp.status_code == 400 and "API key" in resp.text:
+            hint = " (Verify your Gemini API key from https://aistudio.google.com/apikey with no extra spaces.)"
+        raise LLMCallError(f"Gemini HTTP {resp.status_code}: {resp.text[:500]}{hint}")
 
     body = resp.json()
     candidates = body.get("candidates") or []
@@ -136,12 +143,53 @@ def _call_gemini(
     return LLMResult(
         data=_extract_json_object(raw_text),
         provider="gemini",
-        model=model,
+        model=clean_model,
         prompt_tokens=int(usage.get("promptTokenCount") or 0),
         completion_tokens=int(usage.get("candidatesTokenCount") or 0),
         latency_ms=0,
         raw_text=raw_text,
     )
+
+
+def list_available_models(settings: dict[str, str]) -> list[str]:
+    provider = (settings.get("llm_provider") or "gemini").strip().lower()
+    api_key = (settings.get("llm_api_key") or "").strip()
+    base_url = (settings.get("llm_base_url") or "").strip().rstrip("/")
+    timeout = float(settings.get("llm_timeout_seconds") or 20)
+    if not api_key:
+        raise LLMNotConfiguredError(f"No API key configured for provider '{provider}'.")
+
+    try:
+        with httpx.Client(timeout=timeout) as client:
+            if provider == "gemini":
+                root = base_url or "https://generativelanguage.googleapis.com"
+                resp = client.get(f"{root}/v1beta/models", headers={"x-goog-api-key": api_key})
+                if resp.status_code >= 400:
+                    raise LLMCallError(f"Gemini HTTP {resp.status_code}: {resp.text[:400]}")
+                models = resp.json().get("models") or []
+                return sorted(
+                    m["name"].removeprefix("models/")
+                    for m in models
+                    if "generateContent" in (m.get("supportedGenerationMethods") or [])
+                )
+            if provider in ("openai", "openai_compatible"):
+                root = base_url or "https://api.openai.com/v1"
+                resp = client.get(f"{root}/models", headers={"Authorization": f"Bearer {api_key}"})
+                if resp.status_code >= 400:
+                    raise LLMCallError(f"{provider} HTTP {resp.status_code}: {resp.text[:400]}")
+                return sorted(m["id"] for m in (resp.json().get("data") or []) if m.get("id"))
+            if provider == "anthropic":
+                root = base_url or "https://api.anthropic.com"
+                resp = client.get(
+                    f"{root}/v1/models",
+                    headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"},
+                )
+                if resp.status_code >= 400:
+                    raise LLMCallError(f"Anthropic HTTP {resp.status_code}: {resp.text[:400]}")
+                return sorted(m["id"] for m in (resp.json().get("data") or []) if m.get("id"))
+    except httpx.HTTPError as exc:
+        raise LLMCallError(f"Failed to list models: {exc}") from exc
+    return []
 
 
 def _call_openai(

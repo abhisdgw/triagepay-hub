@@ -10,9 +10,9 @@ load_dotenv(BASE_DIR / ".env")
 DEFAULT_DB_PATH = BASE_DIR / "data" / "triage_pay.db"
 
 PROVIDER_DEFAULT_MODELS: dict[str, str] = {
-    "gemini": "gemini-2.5-flash",
+    "gemini": "gemini-3.8-flash",
     "openai": "gpt-4o-mini",
-    "anthropic": "claude-3-5-sonnet-latest",
+    "anthropic": "claude-sonnet-5-6",
     "openai_compatible": "llama-3.3-70b-versatile",
 }
 
@@ -27,7 +27,7 @@ def get_db_path() -> Path:
 
 def get_env_defaults() -> dict[str, str]:
     provider = os.getenv("LLM_PROVIDER", "gemini").strip().lower() or "gemini"
-    default_model = PROVIDER_DEFAULT_MODELS.get(provider, "gemini-2.5-flash")
+    default_model = PROVIDER_DEFAULT_MODELS.get(provider, "gemini-3.8-flash")
     return {
         "llm_provider": provider,
         "llm_api_key": os.getenv("LLM_API_KEY", "").strip(),

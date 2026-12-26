@@ -1278,7 +1278,14 @@
                 <option value="openai_compatible" ${cfg.llm_provider === "openai_compatible" ? "selected" : ""}>OpenAI-Compatible (Groq / Ollama / vLLM)</option>
               </select>
             </div>
-            <div class="form-row"><label>Model Name</label><input id="set-model" value="${esc(cfg.llm_model)}" /></div>
+            <div class="form-row">
+              <label>Model Name</label>
+              <div class="flex-gap">
+                <input id="set-model" value="${esc(cfg.llm_model)}" list="available-models-list" style="flex:1;" />
+                <button type="button" class="btn btn-sm" id="btn-fetch-models">Fetch Models</button>
+              </div>
+              <datalist id="available-models-list"></datalist>
+            </div>
             <div class="form-row">
               <label>API Key ${cfg.has_api_key ? `<span class="badge ok">Configured: ${esc(cfg.api_key_masked)}</span>` : `<span class="badge warn">Not Set</span>`}</label>
               <input id="set-key" type="password" placeholder="${cfg.has_api_key ? "Leave blank to keep current key" : "Paste your LLM API key"}" />
@@ -1352,6 +1359,22 @@
         toast("Gateway config saved!");
         renderSettings();
       } catch (err) { toast(err.message, "err"); }
+    });
+    document.getElementById("btn-fetch-models").addEventListener("click", async () => {
+      const out = document.getElementById("test-llm-out");
+      out.innerHTML = `<span class="dim">Fetching available models for your saved key...</span>`;
+      try {
+        const { data } = await api("/api/settings/models");
+        if (!data.ok) {
+          out.innerHTML = `<div class="banner err" style="display:block;">${esc(data.error)}</div>`;
+          return;
+        }
+        const dl = document.getElementById("available-models-list");
+        dl.innerHTML = (data.models || []).map((m) => `<option value="${esc(m)}"></option>`).join("");
+        out.innerHTML = `<div class="banner ok" style="display:block;">Found ${data.models.length} active model(s). Click the Model Name input to pick one, e.g. <code>${esc((data.models.find((m) => m.includes("flash")) || data.models[0] || ""))}</code></div>`;
+      } catch (err) {
+        out.innerHTML = `<div class="banner err" style="display:block;">${esc(err.message)}</div>`;
+      }
     });
     document.getElementById("btn-test-llm").addEventListener("click", async () => {
       const out = document.getElementById("test-llm-out");
